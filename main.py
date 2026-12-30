@@ -8,11 +8,13 @@ from pathlib import Path
 
 import cv2
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
 from engine import Engine
 
-HERE = Path(__file__).parent
+# In the downloadable version, the settings sit next to the .exe.
+HERE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
 LANDMARKS = {"nose": 0, "l_ear": 7, "r_ear": 8, "l_shoulder": 11, "r_shoulder": 12,
              "l_wrist": 15, "r_wrist": 16, "l_index": 19, "r_index": 20, "l_eye": 3, "r_eye": 6,
              "l_knee": 25, "r_knee": 26, "l_ankle": 27, "r_ankle": 28}
@@ -181,10 +183,15 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--profile", default=HERE / "demon_slayer.toml", type=Path)
     args.add_argument("--practice", action="store_true", help="show gestures, send nothing to the game")
+    args.add_argument("--check", action="store_true", help="test everything except the camera, then stop")
     args = args.parse_args()
     cfg = load_profile(args.profile)
 
     pad = None if args.practice else VirtualPad()
+    if args.check:
+        Tracker()(np.zeros((480, 640, 3), np.uint8), 0.0)
+        print("Settings, body tracking" + (" and virtual controller" if pad else "") + " are working.")
+        return
     camera = tracker = None
     try:
         camera = Camera(cfg["camera"])

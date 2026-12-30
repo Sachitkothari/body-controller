@@ -4,7 +4,7 @@
 
 Your webcam watches how you move and turns it into Xbox controller buttons. You can stand or sit.
 
-### [Open the illustrated guide](https://sachitkothari.github.io/body-controller/)
+### [Download for Windows](https://github.com/Sachitkothari/body-controller/releases/latest/download/BodyController-Windows.zip) · [Open the illustrated guide](https://sachitkothari.github.io/body-controller/)
 
 In the pictures, orange shows what to move. They work like a mirror: your right hand is on the right.
 
@@ -93,15 +93,12 @@ Sitting works with the same settings.
 
 You need a Windows PC and a webcam.
 
-1. Download this project: [get the ZIP file](https://github.com/Sachitkothari/body-controller/archive/refs/heads/main.zip) and unpack it.
-2. Install [Python 3.13](https://www.python.org/downloads/release/python-3130/).
-3. Open a terminal in the project folder and run the two lines below.
-4. If the program says the virtual controller could not start, install the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) and restart your PC.
+1. [Download Body Controller](https://github.com/Sachitkothari/body-controller/releases/latest/download/BodyController-Windows.zip).
+2. Right-click the downloaded file, choose **Extract All**, and open the new folder.
+3. Open **install_driver_first.msi** and follow the steps. You only do this once. If Windows asks you to restart, do that.
+4. Open **play.bat** for Demon Slayer, or **play_other_games.bat** for any other game.
 
-```
-py -3.13 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-```
+> Windows may say it does not recognise the app, because it is not signed by a registered company. If you are happy to run it, choose **More info**, then **Run anyway**.
 
 ## Change how it feels
 
@@ -114,3 +111,14 @@ You never have to do this. To adjust something, open `demon_slayer.toml` in Note
 | Up and down are swapped | `invert_up_down` | `true` |
 | The D-pad reacts too easily | `dpad_push` | `0.35` |
 | The wrong camera opens | `index` | `1 or 2` |
+
+## For developers
+
+To run from the source code, install Python 3.13 and the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases), then run:
+
+```
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+`build_release.py` makes the Windows download.
