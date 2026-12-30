@@ -1,0 +1,31 @@
+# Body controls for other games. Started by play_other_games.bat.
+# Only the buttons are here; camera, movement and tuning come from demon_slayer.toml.
+# To change one of those for this profile only, add its section here, for example:
+#   [camera_look]
+#   invert_up_down = true
+
+[actions]
+right_raised   = { buttons = ["RT"], mode = "hold", wait = 0.2, label = "RT (fire / accelerate)" }
+tilt_left      = { buttons = ["LT"], mode = "hold", wait = 0.08, label = "LT (aim / brake)" }
+tilt_right     = { buttons = ["RB"], mode = "hold", wait = 0.08, label = "RB" }
+hands_together = { buttons = ["RB"], mode = "hold", label = "RB" }
+left_out       = { buttons = ["LB"], mode = "hold", label = "LB" }
+left_up        = { buttons = ["LB"], mode = "hold", label = "LB" }
+right_swing    = { buttons = ["X"], mode = "hold", label = "X" }
+right_out      = { buttons = ["Y"], mode = "hold", label = "Y" }
+right_up       = { buttons = ["A"], mode = "hold", label = "A" }
+jump           = { buttons = ["A"], mode = "tap", label = "A" }
+right_head     = { buttons = ["B"], mode = "hold", wait = 0.2, label = "B" }
+duck           = { buttons = ["B"], mode = "hold", label = "B" }
+stick_far      = { buttons = ["L3"], mode = "tap", label = "L3 (sprint)" }  # joystick hand raised high
+both_up        = { buttons = ["L3", "R3"], mode = "tap", label = "L3 + R3" }
+left_head      = { buttons = ["BACK"], mode = "release", wait = 0.4, label = "Back / View" }
+both_out       = { buttons = ["START"], mode = "long", label = "Start / Pause" }
+
+# Left hand by your head (not while it is the joystick) unlocks these:
+dpad_up        = { buttons = ["UP"],    mode = "hold", label = "D-pad up" }     # push your right hand
+dpad_down      = { buttons = ["DOWN"],  mode = "hold", label = "D-pad down" }
+dpad_left      = { buttons = ["LEFT"],  mode = "hold", label = "D-pad left" }
+dpad_right     = { buttons = ["RIGHT"], mode = "hold", label = "D-pad right" }
+extra_tilt_left  = { buttons = ["L3"], mode = "tap", wait = 0.25, label = "Left stick click (L3)" }
+extra_tilt_right = { buttons = ["R3"], mode = "tap", wait = 0.25, label = "Right stick click (R3)" }

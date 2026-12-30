@@ -1,0 +1,107 @@
+# Body controls for Demon Slayer: The Hinokami Chronicles 2 (Xbox layout).
+# Save this file and restart the app to apply changes.
+#
+# Modes:  hold   = pressed for as long as you hold the pose
+#         tap    = one short press each time you make the pose
+#         repeat = pressed over and over while you hold the pose
+#         long   = one press after holding the pose for a moment
+#         release = one press when you leave the pose
+# Buttons: A B X Y LB RB LT RT START BACK L3 R3 UP DOWN LEFT RIGHT
+
+[camera]
+index = 0          # try 1 or 2 if the wrong camera opens
+width = 1280
+height = 720
+fps = 60
+
+[actions]
+right_swing    = { buttons = ["X"], mode = "hold",   label = "Attack (swing)" }
+right_raised   = { buttons = ["X"], mode = "repeat", wait = 0.35, label = "Attack (hold)" }  # restful option
+jump           = { buttons = ["A"], mode = "tap",    label = "Jump" }
+right_out      = { buttons = ["Y"], mode = "tap",    label = "Skill" }
+right_up       = { buttons = ["A"], mode = "tap",    label = "Confirm / Jump" }
+right_head     = { buttons = ["B"], mode = "hold",   wait = 0.2, label = "Dash / Back" }  # right hand by your head
+left_out       = { buttons = ["LB"], mode = "tap",   label = "Support" }
+left_up        = { buttons = ["LT"], mode = "tap",   label = "Boost" }
+hands_together = { buttons = ["RB"], mode = "hold",  label = "Guard" }
+tilt_left      = { buttons = ["LB"], mode = "hold", wait = 0.08, label = "Support (LB)" }  # head towards left shoulder
+tilt_right     = { buttons = ["RB"], mode = "hold", wait = 0.08, label = "Guard (RB)" }  # head towards right shoulder
+duck           = { buttons = ["RB"], mode = "hold",  label = "Guard (duck)" }
+both_up        = { buttons = ["RT"], mode = "tap",   label = "Ultimate" }
+left_head      = { buttons = ["BACK"], mode = "release", wait = 0.4, label = "Game menu" }  # left hand by your head, then lower it
+both_out       = { buttons = ["START"], mode = "long", label = "Pause menu" }
+
+# Left hand by your head (not while it is the joystick) unlocks these:
+dpad_up        = { buttons = ["UP"],    mode = "hold", label = "D-pad up" }     # push your right hand
+dpad_down      = { buttons = ["DOWN"],  mode = "hold", label = "D-pad down" }
+dpad_left      = { buttons = ["LEFT"],  mode = "hold", label = "D-pad left" }
+dpad_right     = { buttons = ["RIGHT"], mode = "hold", label = "D-pad right" }
+extra_tilt_left  = { buttons = ["L3"], mode = "tap", wait = 0.25, label = "Left stick click (L3)" }
+extra_tilt_right = { buttons = ["R3"], mode = "tap", wait = 0.25, label = "Right stick click (R3)" }
+
+[move]             # sideways: in shoulder widths. forward/back: change in apparent size
+style = "hand"     # "hand" = left hand is the joystick (leaning sideways also works while it is down)
+                   # or use your body: "walk" (walk in place), "step" (lean or step closer), "both"
+min_push = 0.35    # weakest stick push sent; games ignore very small ones
+hand_dead = 0.12   # how far the hand moves before you start moving
+hand_full = 0.38   # how far for full speed
+steer = 1.6        # higher = sharper left/right turns for the same hand movement
+steer_dead = 0.06  # sideways wobble that is ignored
+centre_wait = 8.0  # at the start, seconds to show your joystick centre (0 = never ask)
+centre_hold = 1.2  # hold the hand still this long to set it
+hand_start = -0.75 # joystick starts when the hand is held above this height (0 = shoulder)
+hand_release = -1.1 # lowering the hand below this lets go of the joystick
+hand_settle = 0.15 # hold the hand still this long to start
+far_push = 1.0     # raising the joystick hand this far above its centre is "stick_far"
+hand_grace = 0.25  # keep going this long if the camera briefly loses the hand
+knee_lift = 0.18   # lower = smaller steps count
+step_timeout = 0.7 # stops this long after your last step
+side_dead = 0.20
+side_full = 0.45
+forward_dead = 0.07
+forward_full = 0.13  # lower = a smaller lean gives full speed
+back_dead = 0.06
+back_full = 0.14
+
+[camera_look]      # turn your head to turn the game camera
+enabled = true
+dead = 0.07        # lower = a smaller head turn starts the camera
+full = 0.20        # lower = a smaller head turn gives full speed
+min_push = 0.35    # weakest push sent
+speed = 0.9        # top turning speed, up to 1.0
+up_down = true     # raise or lower your chin to look up or down
+up_dead = 0.08     # higher = a bigger nod is needed
+up_full = 0.20
+invert_up_down = false
+
+[tuning]           # distances in shoulder widths, times in seconds
+raised_drop = 0.35     # how far below the shoulder still counts as raised
+head_height = 0.45     # hands-on-head zone starts here
+up_height = 1.15       # hand overhead
+out_reach = 1.00       # how far to the side counts as out
+out_drop = 0.50
+guard_gap = 0.50       # how close the wrists must be to guard
+guard_drop = 0.80
+head_tilt = 12         # degrees; lower = a smaller head tilt counts
+head_reach = 0.40      # how close the palm must be to the ear to count as "by your head"
+duck_drop = 0.45       # lower = a smaller knee bend triggers guard
+jump_rise = 0.22       # lower = smaller hops count
+swing_distance = 0.75  # how far the hand must travel sideways...
+swing_window = 0.20    # ...within this time
+swing_gap = 0.25       # shortest time between two swings
+slack = 0.12
+settle_speed = 5.0     # higher = quicker attacks, but more accidental ones
+pair_wait = 0.10       # time for the second hand to join
+tap_seconds = 0.10
+repeat_per_second = 6.0
+long_hold = 0.7
+dpad_push = 0.25       # how far to push the right hand for the D-pad
+dpad_settle = 0.30     # hold the right hand still this long to start the D-pad
+pause_hold = 1.0       # hands on head this long pauses or resumes
+calibrate_seconds = 1.5
+still_range = 0.15
+min_visibility = 0.5
+lost_seconds = 0.5
+wrist_smooth = 3.0     # lower = steadier but slower
+body_smooth = 1.5
+smooth_beta = 3.0

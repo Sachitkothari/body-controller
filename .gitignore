@@ -1,0 +1,4 @@
+.venv/
+__pycache__/
+# Stock photo, not needed to play
+tests/person.jpg
