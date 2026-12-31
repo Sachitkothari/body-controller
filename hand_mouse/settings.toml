@@ -1,0 +1,28 @@
+# Settings for Hand Mouse. Save this file and restart the app to apply changes.
+
+[camera]
+index = 0          # try 1 or 2 if the wrong camera opens
+width = 1280
+height = 720
+fps = 60
+
+[cursor]           # your right hand
+reach = 1.4        # how far to move from the middle to the side of the screen, in palm lengths.
+                   # Smaller = less arm movement. Bigger = more precise.
+smooth = 1.2       # smaller = steadier when still, but slower to react
+follow = 6.0       # bigger = keeps up better with fast movements
+
+[left_hand]
+touch = 0.25       # thumb and finger closer than this (in palm lengths) = click. Bigger = easier to click.
+                   # The app shows your live distance as "fingers".
+let_go = 0.40      # further apart than this = click released. Keep it bigger than 'touch'.
+push = 0.9         # how far to push your hand for an ability, in palm lengths
+push_back = 0.5    # come back closer than this to release it
+
+[actions]          # right_click, left_click, or a single letter or number key
+index  = "right_click"   # thumb touches index finger
+middle = "left_click"    # thumb touches middle finger
+left   = "q"             # push your left hand left
+up     = "w"
+right  = "e"
+down   = "r"
