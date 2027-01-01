@@ -56,15 +56,15 @@ class Practice:
     def draw(self, cursor, actions, camera_view, message):
         view = np.full((H, W, 3), 28, np.uint8)
         h, w = camera_view.shape[:2]
-        view[H - h:, (W - w) // 2:(W + w) // 2] = camera_view // 2
+        view[H - h:, (W - w) // 2:(W + w) // 2] = cv2.convertScaleAbs(camera_view, alpha=0.75)
         want = self.queue[0]
         x, y = int(self.target[0] * W), int(self.target[1] * H)
         if want not in self.keys:
             cv2.circle(view, (x, y), RADIUS, COLOURS[want], -1, cv2.LINE_AA)
             centred(view, LABELS[want], (x, y), 0.55)
         else:
-            centred(view, want.upper(), (W // 2, H // 2 - 90), 5, 10)
-            centred(view, self.keys[want], (W // 2, H // 2 + 60), 0.9)
+            centred(view, want.upper(), (W // 2, 230), 5, 10)
+            centred(view, self.keys[want], (W // 2, 370), 0.9)
         if cursor:
             at = int(cursor[0] * W), int(cursor[1] * H)
             cv2.drawMarker(view, at, (0, 255, 255) if actions else WHITE, cv2.MARKER_CROSS, 34, 3, cv2.LINE_AA)
@@ -77,6 +77,6 @@ class Practice:
         return view
 
 
-def centred(view, text, at, scale, thick=2):
+def centred(view, text, at, scale, thick=2, colour=WHITE):
     (w, h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
-    cv2.putText(view, text, (at[0] - w // 2, at[1] + h // 2), cv2.FONT_HERSHEY_SIMPLEX, scale, WHITE, thick, cv2.LINE_AA)
+    cv2.putText(view, text, (at[0] - w // 2, at[1] + h // 2), cv2.FONT_HERSHEY_SIMPLEX, scale, colour, thick, cv2.LINE_AA)

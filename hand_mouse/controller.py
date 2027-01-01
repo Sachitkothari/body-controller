@@ -14,6 +14,7 @@ STILL = 0.35         # palm lengths a hand may drift during that time
 GRACE = 0.15         # a hand missing for less than this is a tracking blink
 RESET_AFTER = 2.0    # both hands gone this long: find the middle positions again
 FINGERS = {"l": ("index", "middle", "ring"), "r": ("index", "middle")}
+CLEARLY = 0.08       # palm lengths
 PUSHES = ("left", "up", "right", "down")
 SETS = ("abilities", "more_abilities", "items", "more_items")
 
@@ -56,28 +57,24 @@ def assign(found, last):
 
 
 class Thumb:
-    """Which fingertip the thumb is touching, if any."""
+    """Which fingertip the thumb is touching, if any. Reacts to the very first picture of a tap."""
 
     def __init__(self, fingers, cfg):
         self.fingers, self.cfg = fingers, cfg
-        self.reset()
+        self.held = None
 
     def reset(self):
-        self.held = self.maybe = None
-        self.since = 0.0
+        self.held = None
 
-    def update(self, now, pinch):
-        if self.held:
-            if pinch[self.held] > self.cfg["let_go"]:
-                self.held = self.maybe = None
-            return
-        name = min(self.fingers, key=pinch.get)
-        if pinch[name] >= self.cfg["touch"]:
-            self.maybe = None
-        elif name != self.maybe:  # may be just passing on the way to another finger
-            self.maybe, self.since = name, now
-        elif now - self.since >= self.cfg["settle"]:
+    def update(self, pinch):
+        # Fingertips sit close together, so a neighbour must be clearly nearer to win:
+        # the ring finger over a click, and any finger over the one already held.
+        favourite = self.held or min(("index", "middle"), key=pinch.get)
+        name = min(self.fingers, key=lambda f: pinch[f] - (CLEARLY if f == favourite else 0))
+        if pinch[name] < self.cfg["touch"]:
             self.held = name
+        elif self.held and pinch[self.held] > self.cfg["let_go"]:
+            self.held = None
 
 
 class Sides:
@@ -121,7 +118,7 @@ class Controller:
             return self._start(now, hands)
         for side, thumb in self.thumbs.items():
             if side in hands:
-                thumb.update(now, hands[side].pinch)
+                thumb.update(hands[side].pinch)
             elif now - seen[side] > GRACE:
                 thumb.reset()
         chosen = self._chosen()

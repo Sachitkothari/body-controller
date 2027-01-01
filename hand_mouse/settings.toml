@@ -14,9 +14,8 @@ follow = 6.0       # bigger = keeps up better with fast movements
 
 [taps]             # thumb to fingertip, on both hands. Distances are in palm lengths.
 touch = 0.25       # closer than this = tap. Bigger = easier to tap.
-                   # The camera picture shows your live left-hand distances as "fingers".
-let_go = 0.40      # further apart than this = released. Keep it bigger than 'touch'.
-settle = 0.03      # seconds a tap must last. Bigger = fewer accidental taps, but slower.
+let_go = 0.33      # further apart than this = released. Keep it bigger than 'touch'.
+                   # Your live distances are at the bottom of the camera picture.
 
 [pushes]           # your left hand
 push = 0.9         # how far to push, in palm lengths

@@ -31,7 +31,7 @@ Push your **left hand** in a direction. Your thumbs choose which set of buttons 
 | **Right** thumb to **index** fingertip | Z (item 1) | X (item 2) | C (item 3) | V (item 4) |
 | **Right** thumb to **middle** fingertip | B (item 5) | N (item 6) | 0 (neutral item) | T (town portal) |
 
-Touch first, keep touching, then push. The camera picture shows the letters you would get right now. Bring your left hand back to the middle before pushing again.
+Touch first, keep touching, then push. The camera picture shows the letters you would get right now around your left hand. Under your right hand it lists the items for each finger, in yellow while that touch is detected. Bring your left hand back to the middle before pushing again.
 
 ## Take a break or stop
 
@@ -54,7 +54,7 @@ Change these in `settings.toml` with Notepad, save, and restart the app.
 
 | What happens | What to do |
 |---|---|
-| Taps happen by accident, or don't register | The camera picture shows three **fingers** numbers for your left hand: thumb to index, middle and ring. Note them with your fingers relaxed and touching, then set `touch` between the two |
+| Taps happen by accident, or don't register | The bottom of the camera picture shows your live finger distances: L is your left thumb to index, middle and ring; R is your right thumb to index and middle. Note them with your fingers relaxed and touching, then set `touch` between the two |
 | Taps don't let go | Make `let_go` smaller, but keep it bigger than `touch` |
 | Your hands aren't found | Move closer or add more light |
 | Your arm moves too much | Make `reach` smaller |

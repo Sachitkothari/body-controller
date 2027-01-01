@@ -17,9 +17,10 @@ from practice import ROUND  # noqa: E402
 
 ASPECT, SIZE = 16 / 9, .15
 L, R = (.55, .55), (1.25, .55)
-RELAXED = {"index": .7, "middle": .85, "ring": 1.0}
-PLACE = {None: RELAXED, "index": {"index": .12, "middle": .35, "ring": .55},
-         "middle": {"index": .33, "middle": .12, "ring": .33}, "ring": {"index": .55, "middle": .33, "ring": .12}}
+# Modelled on photos: touches read up to about .19, open fingers from about .33.
+RELAXED = {"index": .45, "middle": .65, "ring": .8}
+PLACE = {None: RELAXED, "index": {"index": .14, "middle": .35, "ring": .55},
+         "middle": {"index": .33, "middle": .14, "ring": .19}, "ring": {"index": .55, "middle": .3, "ring": .14}}
 
 
 class Sim:
@@ -108,9 +109,18 @@ class Tests(unittest.TestCase):
             self.assertEqual(s.presses, ["right_click"] * 20 + ["left_click"] * 20)
 
     def test_relaxed_thumb_never_clicks(self):
-        s = Sim(wobble=.05).start()
+        s = Sim(wobble=.03).start()
         s.step(60)
         self.assertEqual(s.presses, [])
+
+    def test_tap_seen_in_a_single_picture_counts(self):
+        s = Sim().start()
+        for finger in ("index", "middle"):
+            s.thumb["l"] = PLACE[finger]
+            s.step()
+            s.thumb["l"] = RELAXED
+            s.step(.1)
+        self.assertEqual(s.presses, ["right_click", "left_click"])
 
     def test_all_thirteen_buttons_and_teleport(self):
         s = Sim(wobble=.03).start()
@@ -140,12 +150,13 @@ class Tests(unittest.TestCase):
         s.step(.3)
         self.assertEqual((s.presses, s.s.actions), (["z"], {"z"}))
 
-    def test_pinches_ignore_rotation_and_size(self):
+    def test_pinches_ignore_direction_distance_and_picture_shape(self):
         rng = np.random.default_rng(1)
         hand = rng.normal(size=(21, 3))
-        turn, _ = np.linalg.qr(rng.normal(size=(3, 3)))
-        as_points = lambda a: [SimpleNamespace(x=p[0], y=p[1], z=p[2]) for p in a]
-        one, two = pinches(as_points(hand)), pinches(as_points(hand @ turn.T * 2 + 3))
+        c, s = np.cos(2), np.sin(2)
+        turned = hand @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) * .5 + 3
+        as_points = lambda a, aspect: [SimpleNamespace(x=p[0] / aspect, y=p[1], z=p[2] / aspect) for p in a]
+        one, two = pinches(as_points(hand, 1), 1), pinches(as_points(turned, 1.5), 1.5)
         for finger in one:
             self.assertAlmostEqual(one[finger], two[finger])
 

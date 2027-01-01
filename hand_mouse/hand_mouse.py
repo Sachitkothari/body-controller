@@ -28,6 +28,7 @@ PALM = (0, 5, 9, 13, 17)  # wrist and knuckles: these stay put when fingers move
 HOW = {"abilities": "", "more_abilities": "Hold LEFT thumb to RING fingertip, then ",
        "items": "Hold RIGHT thumb to INDEX fingertip, then ", "more_items": "Hold RIGHT thumb to MIDDLE fingertip, then "}
 TIPS = {"index": 8, "middle": 12, "ring": 16}
+DEPTH = 0.3
 
 
 def load_settings():
@@ -41,7 +42,7 @@ def load_settings():
                                        "left_click, a single letter or number, or \"\".")
         for section, keys in (("camera", ("index", "width", "height", "fps")),
                               ("cursor", ("reach", "smooth", "follow")),
-                              ("taps", ("touch", "let_go", "settle")), ("pushes", ("push", "push_back"))):
+                              ("taps", ("touch", "let_go")), ("pushes", ("push", "push_back"))):
             for key in keys:
                 if not isinstance(cfg[section][key], (int, float)) or cfg[section][key] < 0:
                     raise RuntimeError(f"settings.toml: '{key}' must be a number.")
@@ -65,11 +66,16 @@ def squares(width, height):
     return [0, (width - height) // 2, width - height], height
 
 
-def pinches(points):
-    """Thumb to fingertip distances in 3D, so they read right whichever way the hand points."""
-    at = lambda i: (points[i].x, points[i].y, points[i].z)
+def pinches(points, aspect):
+    """Thumb to fingertip distances, in palm lengths.
+
+    Measured in the picture, with depth counting for little: the tracker's depth is
+    a guess, and on photos of real touches it was often wrong by half a palm.
+    """
+    at = lambda i: (points[i].x * aspect, points[i].y, points[i].z * aspect)
     palm = max(math.dist(at(0), at(9)), 1e-3)
-    return {finger: math.dist(at(4), at(tip)) / palm for finger, tip in TIPS.items()}
+    gap = lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1], DEPTH * (a[2] - b[2]))
+    return {finger: gap(at(4), at(tip)) / palm for finger, tip in TIPS.items()}
 
 
 class HandTracker:
@@ -109,14 +115,14 @@ class HandTracker:
     @staticmethod
     def _hands(result, left, part, height):
         hands = []
-        for flat, solid, side in zip(result.hand_landmarks, result.hand_world_landmarks, result.handedness):
+        for flat, side in zip(result.hand_landmarks, result.handedness):
             at = lambda i: ((flat[i].x * part + left) / height, flat[i].y)
             # Knuckle width keeps the size sensible when the palm is tipped towards the camera.
             size = max(math.dist(at(0), at(9)), 1.2 * math.dist(at(5), at(17)), 0.02)
             x, y = (sum(at(i)[k] for i in PALM) / 5 for k in (0, 1))
             # The tracker names hands as if the picture were not mirrored.
             label = "l" if side[0].category_name == "Right" else "r"
-            hands.append((abs(x - (left + part / 2) / height), Hand(x, y, size, pinches(solid), label)))
+            hands.append((abs(x - (left + part / 2) / height), Hand(x, y, size, pinches(flat, part / height), label)))
         return hands
 
     def close(self):
@@ -135,6 +141,11 @@ def draw_camera(mirrored, hands, controller, state, note, size):
             dx = controller.cur["reach"] * palm
             dy = dx / controller.screen_aspect
             cv2.rectangle(view, px(cx - dx, cy - dy), px(cx + dx, cy + dy), (0, 200, 255), 1)
+            for i, (finger, name) in enumerate((("index", "items"), ("middle", "more_items"))):
+                keys = " ".join(controller.cfg[name][way].upper()[:1] or "-" for way in PUSHES)
+                on = state.chosen == name
+                centred(view, f"{finger}: {keys}", px(cx, cy + dy + 0.07 + 0.08 * i), 0.5 * s,
+                        max(1, round((2 if on else 1) * s)), (0, 255, 255) if on else (255, 255, 255))
         else:
             d = controller.pushes["push"] * palm
             cv2.rectangle(view, px(cx - d, cy - d), px(cx + d, cy + d), (255, 200, 0), 1)
@@ -144,7 +155,13 @@ def draw_camera(mirrored, hands, controller, state, note, size):
     for hand in hands:
         cv2.circle(view, px(hand.x, hand.y), int(6 * s), (0, 255, 0), -1)
     if state.progress:
-        cv2.rectangle(view, (0, h - int(6 * s)), (int(w * state.progress), h), (0, 200, 255), -1)
+        cv2.rectangle(view, (0, int(26 * s)), (int(w * state.progress), int(32 * s)), (0, 200, 255), -1)
+    for side, x in (("l", 8), ("r", 250)):  # live finger distances, for setting 'touch'
+        if side in controller.sides.last:
+            pinch, held = controller.sides.last[side].pinch, controller.thumbs[side].held
+            cv2.putText(view, f"{side.upper()}  " + "  ".join(f"{pinch[f]:.2f}" for f in FINGERS[side]),
+                        (int(x * s), h - int(8 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s,
+                        (0, 255, 255) if held else (255, 255, 255), max(1, round(s)), cv2.LINE_AA)
     text = state.message or " + ".join(sorted(a.replace("_", " ").upper() for a in state.actions)) or note
     cv2.rectangle(view, (0, 0), (w, int(26 * s)), (0, 0, 0), -1)
     cv2.putText(view, text, (int(8 * s), int(18 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, (255, 255, 255),
@@ -185,7 +202,7 @@ def run(cfg, practising):
         tracker, camera = HandTracker(), Camera(cfg["camera"])
         game = practice_for(cfg) if practising else None
         scale = max(1.0, screen[1] / 1080)
-        size = (320, 180) if practising else tuple(int(v * scale) for v in VIEW)
+        size = (480, 270) if practising else tuple(int(v * scale) for v in VIEW)
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
         cv2.setWindowProperty(WINDOW, cv2.WND_PROP_TOPMOST, 1)
         if practising:
@@ -219,9 +236,6 @@ def run(cfg, practising):
                 delay += 0.1 * ((now - taken) * 1000 - delay)
                 last = now
                 note = f"{fps:.0f} fps  {delay:.0f} ms"
-                if "l" in controller.sides.last:
-                    pinch = controller.sides.last["l"].pinch
-                    note += "  fingers " + " / ".join(f"{pinch[f]:.2f}" for f in FINGERS["l"])
                 view = draw_camera(mirrored, hands, controller, state, note, size)
                 if game:
                     if state.mode == "active":
