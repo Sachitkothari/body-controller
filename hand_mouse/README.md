@@ -7,36 +7,51 @@ This is a separate app from Body Controller. You need a 64-bit Windows PC and a 
 ## Start
 
 1. Extract the whole zip file, then open the new folder.
-2. Open **1_practice.bat** first. It is target practice and never touches your real mouse.
-3. When you are comfortable, open **2_play_dota.bat**, then start a Dota 2 match against bots.
+2. Open **1_teach_my_taps.bat** and follow the steps. It takes about 30 seconds and learns how your thumb taps look. You only do this once.
+3. Open **2_practice.bat**. It is target practice and never touches your real mouse.
+4. When you are comfortable, open **3_play_dota.bat**, then start a Dota 2 match against bots.
 
-Each time, hold both hands up, apart, with your palms facing the camera. Rest your elbows on something. Keep still for about a second: this spot becomes the middle for each hand.
+Each time you practise or play, hold both hands up, apart. Rest your elbows on something. Keep still for about a second: this spot becomes the middle for each hand.
 
-## Moves
+Your fingers can point up, down or sideways. Teach the app with your hands the way you will hold them when playing. If you change that later, teach it again.
+
+## Mouse
 
 | Do this | Result |
 |---|---|
 | Move your right hand | Moves the mouse |
-| Left thumb touches index finger | Right-click: move or attack |
-| Left thumb touches middle finger | Left-click: select, buy, level up |
-| Push your left hand left | Q |
-| Push your left hand up | W |
-| Push your left hand right | E |
-| Push your left hand down | R |
+| Left thumb taps the base of your index finger | Right-click: move or attack |
+| Left thumb taps the base of your middle finger | Left-click: select, buy, level up |
 
-After pushing, bring your left hand back to the middle before pushing again.
+You can tap the middle of the finger instead of the base. Just teach it that way.
+
+## Abilities and items
+
+Push your **left hand** in a direction. Your thumbs choose which set of buttons you get:
+
+| Thumb | Push left | Push up | Push right | Push down |
+|---|---|---|---|---|
+| Thumbs relaxed | Q | W | E | R |
+| **Left** thumb on **ring** finger | D | | F | |
+| **Right** thumb on **index** finger | Z (item 1) | X (item 2) | C (item 3) | V (item 4) |
+| **Right** thumb on **middle** finger | B (item 5) | N (item 6) | 0 (neutral item) | T (town portal) |
+
+Put your thumb in place first, then push. The camera picture shows the letters you would get right now. Bring your left hand back to the middle before pushing again.
 
 ## Take a break or stop
 
 - **Break:** lower both hands. After 2 seconds the app forgets your middle positions. Raise your hands and keep still to continue.
 - **Use your normal mouse:** lower your right hand.
-- **Stop:** press Ctrl + Alt + Q, or close the black window. In practice, press Esc.
+- **Stop:** press Ctrl + Alt + Q, or close the black window. While teaching or practising, press Esc.
 
 ## Dota 2 settings
 
 - **Video:** set the display mode to **Borderless Window**, so the small camera picture stays visible.
-- **Hotkeys:** turn on **Quick Cast** for your abilities, so a push casts straight at your cursor. Keep them on Q, W, E and R.
+- **Hotkeys:** check that abilities are Q, W, E, D, F, R, items are Z, X, C, V, B, N, and the town portal scroll is T. Set the neutral item to **0** yourself.
+- **Quick Cast:** turn it on for abilities and items, so a push casts straight at your cursor.
 - **Hero:** start with one that has few buttons to press, such as Wraith King or Sniper.
+
+To use other keys, change them in `settings.toml`.
 
 ## If something goes wrong
 
@@ -44,10 +59,11 @@ Change these in `settings.toml` with Notepad, save, and restart the app.
 
 | What happens | What to do |
 |---|---|
-| Clicks happen by accident, or don't register | The camera picture shows two **fingers** numbers: thumb to index, and thumb to middle. Note them with your fingers relaxed and touching, then set `touch` between the two |
-| Clicks don't let go | Make `let_go` smaller, but keep it bigger than `touch` |
+| Taps happen by accident, or the wrong finger is picked | Teach your taps again, with your thumb further from your fingers when relaxed. If it continues, make `ease` smaller |
+| Taps don't register | Make `ease` bigger |
+| Your hands aren't found | Move closer or add more light |
 | Your arm moves too much | Make `reach` smaller |
-| The cursor is hard to place exactly | Make `reach` bigger |
+| The cursor is hard to place exactly | Sit closer to the camera, or make `reach` bigger |
 | The cursor shakes | Make `smooth` smaller, or add more light |
 | Abilities happen by accident | Make `push` bigger |
 | The wrong camera opens | Set `index` to 1 or 2 |

@@ -12,17 +12,41 @@ reach = 1.4        # how far to move from the middle to the side of the screen, 
 smooth = 1.2       # smaller = steadier when still, but slower to react
 follow = 6.0       # bigger = keeps up better with fast movements
 
-[left_hand]
-touch = 0.25       # thumb and finger closer than this (in palm lengths) = click. Bigger = easier to click.
-                   # The app shows your live distance as "fingers".
-let_go = 0.40      # further apart than this = click released. Keep it bigger than 'touch'.
-push = 0.9         # how far to push your hand for an ability, in palm lengths
-push_back = 0.5    # come back closer than this to release it
+[taps]             # thumb taps, on both hands
+ease = 0.40        # bigger = taps register more easily. Keep it between 0.2 and 0.6.
+settle = 0.05      # seconds a tap must last. Bigger = fewer accidental taps, but slower.
 
-[actions]          # right_click, left_click, or a single letter or number key
-index  = "right_click"   # thumb touches index finger
-middle = "left_click"    # thumb touches middle finger
-left   = "q"             # push your left hand left
-up     = "w"
-right  = "e"
-down   = "r"
+[pushes]           # your left hand
+push = 0.9         # how far to push, in palm lengths
+push_back = 0.5    # come back closer than this to release
+
+# Below: what each move does. Use right_click, left_click, or a single letter or number key.
+# They must match your hotkeys in Dota 2. Use "" for nothing.
+
+[clicks]           # left thumb taps the base of this finger
+index = "right_click"
+middle = "left_click"
+
+[abilities]        # push your left hand
+left = "q"
+up = "w"
+right = "e"
+down = "r"
+
+[more_abilities]   # keep your LEFT thumb on your RING finger, and push
+left = "d"
+up = ""
+right = "f"
+down = ""
+
+[items]            # keep your RIGHT thumb on your INDEX finger, and push
+left = "z"
+up = "x"
+right = "c"
+down = "v"
+
+[more_items]       # keep your RIGHT thumb on your MIDDLE finger, and push
+left = "b"
+up = "n"
+right = "0"        # neutral item: set this hotkey in Dota 2 yourself
+down = "t"         # town portal scroll

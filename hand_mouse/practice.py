@@ -4,25 +4,25 @@ import random
 import cv2
 import numpy as np
 
-W, H, RADIUS, ROUND = 1280, 720, 38, 20
+W, H, RADIUS, ROUND, KEYS = 1280, 720, 38, 20, 8  # KEYS: abilities and items per round
 LABELS = {"right_click": "RIGHT", "left_click": "LEFT"}
 COLOURS = {"right_click": (80, 80, 240), "left_click": (240, 170, 60)}  # BGR
 WHITE, GREY = (255, 255, 255), (150, 150, 150)
 
 
 class Practice:
-    def __init__(self, actions, seed=None):
-        self.keys = [a for a in actions if a not in LABELS]
-        self.clicks = [a for a in actions if a in LABELS]
+    def __init__(self, clicks, keys, seed=None):
+        """clicks: actions to practise on targets. keys: {action: how to do it}."""
+        self.clicks, self.keys = clicks, keys
         self.rng = random.Random(seed)
         self.previous = set()
         self.result = ""
         self._new_round()
 
     def _new_round(self):
-        # Mostly clicks, as in a real match, plus each ability once.
-        clicks = ROUND - len(self.keys)
-        self.queue = [self.clicks[i % len(self.clicks)] for i in range(clicks)] + self.keys
+        # Mostly clicks, as in a real match.
+        keys = self.rng.sample(sorted(self.keys), min(KEYS, len(self.keys)))
+        self.queue = [self.clicks[i % len(self.clicks)] for i in range(ROUND - len(keys))] + keys
         self.rng.shuffle(self.queue)
         self.times, self.wrong, self.shown = [], 0, None
         self._place()
@@ -38,7 +38,7 @@ class Practice:
             self.shown = now
         want = self.queue[0]
         for action in pressed:
-            on_target = want not in LABELS or (cursor and np.hypot(
+            on_target = want in self.keys or (cursor and np.hypot(
                 (cursor[0] - self.target[0]) * W, (cursor[1] - self.target[1]) * H) <= RADIUS)
             if action != want or not on_target:
                 self.wrong += 1
@@ -59,11 +59,12 @@ class Practice:
         view[H - h:, (W - w) // 2:(W + w) // 2] = camera_view // 2
         want = self.queue[0]
         x, y = int(self.target[0] * W), int(self.target[1] * H)
-        if want in LABELS:
+        if want not in self.keys:
             cv2.circle(view, (x, y), RADIUS, COLOURS[want], -1, cv2.LINE_AA)
             centred(view, LABELS[want], (x, y), 0.55)
         else:
-            centred(view, want.upper(), (W // 2, H // 2 - 40), 5, 10)
+            centred(view, want.upper(), (W // 2, H // 2 - 90), 5, 10)
+            centred(view, self.keys[want], (W // 2, H // 2 + 60), 0.9)
         if cursor:
             at = int(cursor[0] * W), int(cursor[1] * H)
             cv2.drawMarker(view, at, (0, 255, 255) if actions else WHITE, cv2.MARKER_CROSS, 34, 3, cv2.LINE_AA)
