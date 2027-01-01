@@ -16,19 +16,18 @@ from mediapipe.tasks.python import BaseOptions, vision
 
 if not getattr(sys, "frozen", False):
     sys.path.append(str(Path(__file__).resolve().parent.parent))
-import taps  # noqa: E402
-from controller import PUSHES, SETS, Controller, Hand, Sides, State  # noqa: E402
+from controller import FINGERS, PUSHES, SETS, Controller, Hand  # noqa: E402
 from main import Camera  # noqa: E402  (shared with Body Controller)
-from practice import H, W, Practice, centred  # noqa: E402
+from practice import Practice, centred  # noqa: E402
 from winput import Output, user32, valid  # noqa: E402
 
 HERE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 WINDOW = "Hand Mouse"
 VIEW = 400, 225  # camera preview size at 1080p
 PALM = (0, 5, 9, 13, 17)  # wrist and knuckles: these stay put when fingers move
-HOW = {"abilities": "", "more_abilities": "LEFT thumb on RING finger, then ",
-       "items": "RIGHT thumb on INDEX finger, then ", "more_items": "RIGHT thumb on MIDDLE finger, then "}
-TAUGHT = HERE / "my_taps.json"
+HOW = {"abilities": "", "more_abilities": "Hold LEFT thumb to RING fingertip, then ",
+       "items": "Hold RIGHT thumb to INDEX fingertip, then ", "more_items": "Hold RIGHT thumb to MIDDLE fingertip, then "}
+TIPS = {"index": 8, "middle": 12, "ring": 16}
 
 
 def load_settings():
@@ -42,7 +41,7 @@ def load_settings():
                                        "left_click, a single letter or number, or \"\".")
         for section, keys in (("camera", ("index", "width", "height", "fps")),
                               ("cursor", ("reach", "smooth", "follow")),
-                              ("taps", ("ease", "settle")), ("pushes", ("push", "push_back"))):
+                              ("taps", ("touch", "let_go", "settle")), ("pushes", ("push", "push_back"))):
             for key in keys:
                 if not isinstance(cfg[section][key], (int, float)) or cfg[section][key] < 0:
                     raise RuntimeError(f"settings.toml: '{key}' must be a number.")
@@ -66,17 +65,11 @@ def squares(width, height):
     return [0, (width - height) // 2, width - height], height
 
 
-def thumb_position(points):
-    """Thumb tip relative to the palm, so it doesn't matter which way the hand points."""
-    p = np.array([(q.x, q.y, q.z) for q in points])
-    up = p[9] - p[0]
-    palm = max(np.linalg.norm(up), 1e-3)
-    up = up / palm
-    across = p[17] - p[5]
-    across = across - across.dot(up) * up
-    across = across / max(np.linalg.norm(across), 1e-6)
-    thumb = (p[4] - (p[5] + p[17]) / 2) / palm
-    return tuple(float(thumb.dot(axis)) for axis in (across, up, np.cross(across, up)))
+def pinches(points):
+    """Thumb to fingertip distances in 3D, so they read right whichever way the hand points."""
+    at = lambda i: (points[i].x, points[i].y, points[i].z)
+    palm = max(math.dist(at(0), at(9)), 1e-3)
+    return {finger: math.dist(at(4), at(tip)) / palm for finger, tip in TIPS.items()}
 
 
 class HandTracker:
@@ -123,7 +116,7 @@ class HandTracker:
             x, y = (sum(at(i)[k] for i in PALM) / 5 for k in (0, 1))
             # The tracker names hands as if the picture were not mirrored.
             label = "l" if side[0].category_name == "Right" else "r"
-            hands.append((abs(x - (left + part / 2) / height), Hand(x, y, size, thumb_position(solid), label)))
+            hands.append((abs(x - (left + part / 2) / height), Hand(x, y, size, pinches(solid), label)))
         return hands
 
     def close(self):
@@ -137,7 +130,7 @@ def draw_camera(mirrored, hands, controller, state, note, size):
     w, h = size
     s = h / 225
     px = lambda x, y: (int(x * h), int(y * h))
-    for side, (cx, cy, palm) in (controller.centre if controller else {}).items():
+    for side, (cx, cy, palm) in controller.centre.items():
         if side == "r":  # the area that covers your screen
             dx = controller.cur["reach"] * palm
             dy = dx / controller.screen_aspect
@@ -174,31 +167,15 @@ def stop_keys():
     return all(user32.GetAsyncKeyState(k) & 0x8000 for k in (0x11, 0x12, ord("Q")))
 
 
-def draw_teaching(teacher, view):
-    page = np.full((H, W, 3), 28, np.uint8)
-    h, w = view.shape[:2]
-    page[H - h - 30:H - 30, (W - w) // 2:(W + w) // 2] = view
-    centred(page, teacher.problem, (W // 2, 50), 0.7)
-    centred(page, teacher.text, (W // 2, 120), 1)
-    centred(page, "Hold your hand the way you will when playing. Small movements are good.", (W // 2, 175), 0.7, 1)
-    if teacher.progress:
-        cv2.rectangle(page, (W // 2 - 300, 205), (W // 2 - 300 + int(600 * teacher.progress), 225), (0, 200, 255), -1)
-    elif not teacher.done:
-        centred(page, "Get ready..." if teacher.ready_for else "Show this hand to the camera", (W // 2, 215), 0.7, 1)
-    return page
-
-
 def practice_for(cfg):
     clicks = [a for a in cfg["clicks"].values() if a]
     keys = {cfg[s][way]: f"{HOW[s]}push {way.upper()}" for s in SETS for way in PUSHES if cfg[s][way]}
     return Practice(clicks, keys)
 
 
-def run(cfg, mode):
-    """mode: teach, practice or play. Returns True if teaching was completed."""
+def run(cfg, practising):
     screen = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
-    full = mode != "play"
-    output = None if full else Output()
+    output = None if practising else Output()
     camera = tracker = on_close = None
     if output:
         # Closing the black window skips the cleanup below, so let go of everything here too.
@@ -206,13 +183,12 @@ def run(cfg, mode):
         ctypes.windll.kernel32.SetConsoleCtrlHandler(on_close, True)
     try:
         tracker, camera = HandTracker(), Camera(cfg["camera"])
-        game = practice_for(cfg) if mode == "practice" else None
-        teacher, sides, finished = taps.Teacher() if mode == "teach" else None, Sides(), None
+        game = practice_for(cfg) if practising else None
         scale = max(1.0, screen[1] / 1080)
-        size = {"teach": (720, 405), "practice": (320, 180)}.get(mode) or tuple(int(v * scale) for v in VIEW)
+        size = (320, 180) if practising else tuple(int(v * scale) for v in VIEW)
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
         cv2.setWindowProperty(WINDOW, cv2.WND_PROP_TOPMOST, 1)
-        if full:
+        if practising:
             cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
         else:
             cv2.resizeWindow(WINDOW, *size)
@@ -231,36 +207,29 @@ def run(cfg, mode):
                 frame, taken = item
                 mirrored = cv2.flip(frame, 1)
                 hands = tracker(mirrored, taken)
-                if teacher:
-                    teacher.update(taken, {s: h.thumb for s, h in sides.update(taken, hands).items()})
-                    view = draw_teaching(teacher, draw_camera(mirrored, hands, None, State(), "", size))
-                    if teacher.done:
-                        if finished is None:
-                            finished = taken
-                            taps.save(TAUGHT, teacher.taught)
-                        elif taken - finished > 1.5:
-                            return True
-                else:
-                    if controller is None:
-                        controller = Controller(cfg, taps.load(TAUGHT), frame.shape[1] / frame.shape[0],
-                                                screen[0] / screen[1])
-                    state = controller.update(taken, hands)
-                    if output:
-                        output.send(state.cursor, state.actions)
-                        if output.blocked:
-                            state.message = "Windows is blocking the mouse"
-                    now = time.perf_counter()
-                    fps += 0.1 * (1 / max(1e-3, now - last) - fps)
-                    delay += 0.1 * ((now - taken) * 1000 - delay)
-                    last = now
-                    view = draw_camera(mirrored, hands, controller, state, f"{fps:.0f} fps  {delay:.0f} ms", size)
-                    if game:
-                        if state.mode == "active":
-                            game.update(now, state.cursor, state.actions)
-                        view = game.draw(state.cursor, state.actions, view, state.message)
+                if controller is None:
+                    controller = Controller(cfg, frame.shape[1] / frame.shape[0], screen[0] / screen[1])
+                state = controller.update(taken, hands)
+                if output:
+                    output.send(state.cursor, state.actions)
+                    if output.blocked:
+                        state.message = "Windows is blocking the mouse"
+                now = time.perf_counter()
+                fps += 0.1 * (1 / max(1e-3, now - last) - fps)
+                delay += 0.1 * ((now - taken) * 1000 - delay)
+                last = now
+                note = f"{fps:.0f} fps  {delay:.0f} ms"
+                if "l" in controller.sides.last:
+                    pinch = controller.sides.last["l"].pinch
+                    note += "  fingers " + " / ".join(f"{pinch[f]:.2f}" for f in FINGERS["l"])
+                view = draw_camera(mirrored, hands, controller, state, note, size)
+                if game:
+                    if state.mode == "active":
+                        game.update(now, state.cursor, state.actions)
+                    view = game.draw(state.cursor, state.actions, view, state.message)
                 cv2.imshow(WINDOW, view)
             if cv2.waitKey(1) == 27 or stop_keys() or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
-                return finished is not None
+                break
     finally:
         if output:
             output.release()
@@ -274,7 +243,6 @@ def run(cfg, mode):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--teach", action="store_true", help="learn how your thumb taps look")
     args.add_argument("--practice", action="store_true", help="target practice, sends nothing to Windows")
     args.add_argument("--check", action="store_true", help="test everything except the camera, then stop")
     args = args.parse_args()
@@ -289,13 +257,9 @@ def main():
         tracker.close()
         print("Settings and hand tracking are working.")
         return
-    if args.teach or taps.load(TAUGHT) is None:
-        print("Teaching your thumb taps. Press Esc to stop.")
-        if not run(cfg, "teach") or args.teach:
-            return
     print("Practice: press Esc to stop." if args.practice else
           "Hand Mouse is running. Press Ctrl + Alt + Q, or close this window, to stop.")
-    run(cfg, "practice" if args.practice else "play")
+    run(cfg, args.practice)
 
 
 if __name__ == "__main__":

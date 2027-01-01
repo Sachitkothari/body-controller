@@ -2,7 +2,6 @@
 import random
 import statistics
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,33 +11,20 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT.parent)]
 import winput  # noqa: E402
-import taps  # noqa: E402
 from controller import Controller, Hand, assign  # noqa: E402
-from hand_mouse import load_settings, practice_for, squares, thumb_position  # noqa: E402
+from hand_mouse import load_settings, practice_for, pinches, squares  # noqa: E402
 from practice import ROUND  # noqa: E402
 
 ASPECT, SIZE = 16 / 9, .15
 L, R = (.55, .55), (1.25, .55)
-RELAXED = (-.75, -.25, .15)
-PLACE = {None: RELAXED, "index": (-.3, .05, .15), "middle": (-.05, .1, .17), "ring": (.15, .05, .18)}
-
-
-def teach(rng, noise=.03, places=PLACE):
-    teacher, now = taps.Teacher(), 0.0
-    while not teacher.done and now < 60:
-        now += 1 / 30
-        step = teacher.steps[len(teacher.records)]
-        place = places[None if step == "relaxed" else step]
-        teacher.update(now, {teacher.side: tuple(v + rng.gauss(0, noise) for v in place)})
-    return teacher
-
-
-TAUGHT = teach(random.Random(5)).taught
+RELAXED = {"index": .7, "middle": .85, "ring": 1.0}
+PLACE = {None: RELAXED, "index": {"index": .12, "middle": .35, "ring": .55},
+         "middle": {"index": .33, "middle": .12, "ring": .33}, "ring": {"index": .55, "middle": .33, "ring": .12}}
 
 
 class Sim:
     def __init__(self, fps=30, noise=0.0, wobble=0.0):
-        self.c = Controller(load_settings(), TAUGHT, ASPECT)
+        self.c = Controller(load_settings(), ASPECT)
         self.now, self.dt, self.noise, self.wobble, self.rng = 0.0, 1 / fps, noise, wobble, random.Random(1)
         self.l, self.r = L, R
         self.thumb = {"l": RELAXED, "r": RELAXED}
@@ -50,7 +36,7 @@ class Sim:
             self.now += self.dt
             j = lambda: self.rng.gauss(0, self.noise)
             found = [Hand(p[0] + j(), p[1] + j(), SIZE,
-                          tuple(v + self.rng.gauss(0, self.wobble) for v in self.thumb[s]), s)
+                          {f: v + self.rng.gauss(0, self.wobble) for f, v in self.thumb[s].items()}, s)
                      for s, p in (("l", self.l), ("r", self.r)) if s in self.seen]
             self.s = self.c.update(self.now, found)
             self.presses += sorted(self.s.actions - self.held)
@@ -67,7 +53,7 @@ class Sim:
         start, end = self.thumb[side], PLACE[finger]
         n = max(1, round(seconds / self.dt))
         for i in range(1, n + 1):
-            self.thumb[side] = tuple(a + (b - a) * i / n for a, b in zip(start, end))
+            self.thumb[side] = {f: start[f] + (end[f] - start[f]) * i / n for f in start}
             self.step()
 
     def push(self, dx, dy):
@@ -154,35 +140,14 @@ class Tests(unittest.TestCase):
         s.step(.3)
         self.assertEqual((s.presses, s.s.actions), (["z"], {"z"}))
 
-    def test_teaching_rejects_taps_that_look_alike(self):
-        same = PLACE | {"middle": PLACE["index"]}
-        teacher = teach(random.Random(2), places=same)
-        self.assertFalse(teacher.done)
-        self.assertIn("too alike", teacher.problem)
-
-    def test_teaching_waits_while_the_hand_is_hidden(self):
-        teacher = taps.Teacher()
-        for i in range(300):
-            teacher.update(i / 30, {"r": RELAXED})
-        self.assertEqual((teacher.side, teacher.records), ("l", {}))
-
-    def test_taught_taps_are_saved_and_damage_is_noticed(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "taps.json"
-            self.assertIsNone(taps.load(path))
-            taps.save(path, TAUGHT)
-            self.assertEqual(taps.load(path), TAUGHT)
-            path.write_text('{"l": {}}')
-            self.assertIsNone(taps.load(path))
-
-    def test_thumb_position_ignores_rotation_and_size(self):
+    def test_pinches_ignore_rotation_and_size(self):
         rng = np.random.default_rng(1)
         hand = rng.normal(size=(21, 3))
         turn, _ = np.linalg.qr(rng.normal(size=(3, 3)))
-        turn *= np.sign(np.linalg.det(turn))
         as_points = lambda a: [SimpleNamespace(x=p[0], y=p[1], z=p[2]) for p in a]
-        np.testing.assert_allclose(thumb_position(as_points(hand)),
-                                   thumb_position(as_points(hand @ turn.T * 2 + 3)), atol=1e-9)
+        one, two = pinches(as_points(hand)), pinches(as_points(hand @ turn.T * 2 + 3))
+        for finger in one:
+            self.assertAlmostEqual(one[finger], two[finger])
 
     def test_picture_parts_cover_everything(self):
         self.assertEqual(squares(1280, 720), ([0, 280, 560], 720))

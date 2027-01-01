@@ -8,12 +8,12 @@ import math
 from dataclasses import dataclass, field
 
 from engine import OneEuro
-from taps import Thumb
 
 HOLD_STILL = 1.2     # seconds both hands must be still to set their middle positions
 STILL = 0.35         # palm lengths a hand may drift during that time
 GRACE = 0.15         # a hand missing for less than this is a tracking blink
 RESET_AFTER = 2.0    # both hands gone this long: find the middle positions again
+FINGERS = {"l": ("index", "middle", "ring"), "r": ("index", "middle")}
 PUSHES = ("left", "up", "right", "down")
 SETS = ("abilities", "more_abilities", "items", "more_items")
 
@@ -23,7 +23,7 @@ class Hand:
     x: float
     y: float
     size: float  # palm length in the picture
-    thumb: tuple  # thumb tip relative to the palm, see taps.py
+    pinch: dict  # finger -> distance from thumb tip to fingertip, in palm lengths
     label: str = ""  # which hand the tracker thinks it is: "l" or "r"
 
 
@@ -55,6 +55,31 @@ def assign(found, last):
     return {side: hand}
 
 
+class Thumb:
+    """Which fingertip the thumb is touching, if any."""
+
+    def __init__(self, fingers, cfg):
+        self.fingers, self.cfg = fingers, cfg
+        self.reset()
+
+    def reset(self):
+        self.held = self.maybe = None
+        self.since = 0.0
+
+    def update(self, now, pinch):
+        if self.held:
+            if pinch[self.held] > self.cfg["let_go"]:
+                self.held = self.maybe = None
+            return
+        name = min(self.fingers, key=pinch.get)
+        if pinch[name] >= self.cfg["touch"]:
+            self.maybe = None
+        elif name != self.maybe:  # may be just passing on the way to another finger
+            self.maybe, self.since = name, now
+        elif now - self.since >= self.cfg["settle"]:
+            self.held = name
+
+
 class Sides:
     """Remembers which hand is which from one picture to the next."""
 
@@ -69,10 +94,10 @@ class Sides:
 
 
 class Controller:
-    def __init__(self, cfg, taught, aspect, screen_aspect=16 / 9):
+    def __init__(self, cfg, aspect, screen_aspect=16 / 9):
         self.cfg, self.cur, self.pushes = cfg, cfg["cursor"], cfg["pushes"]
         self.aspect, self.screen_aspect = aspect, screen_aspect
-        self.thumbs = {side: Thumb(taught[side], cfg["taps"]) for side in "lr"}
+        self.thumbs = {side: Thumb(FINGERS[side], cfg["taps"]) for side in "lr"}
         self.sides = Sides()
         self.last_t = None
         self._restart()
@@ -96,7 +121,7 @@ class Controller:
             return self._start(now, hands)
         for side, thumb in self.thumbs.items():
             if side in hands:
-                thumb.update(now, hands[side].thumb)
+                thumb.update(now, hands[side].pinch)
             elif now - seen[side] > GRACE:
                 thumb.reset()
         chosen = self._chosen()
