@@ -27,7 +27,7 @@ class Input(ctypes.Structure):
 
 
 def valid(action):
-    return action in MOUSE or (len(action) == 1 and action.isascii() and action.isalnum())
+    return action in MOUSE or action == "ctrl" or (len(action) == 1 and action.isascii() and action.isalnum())
 
 
 class Output:
@@ -56,5 +56,5 @@ class Output:
         if action in MOUSE:
             return Input(0, _Union(mouse=MouseInput(0, 0, 0, MOUSE[action][not down], 0, 0)))
         # Games read scan codes, not letters.
-        scan = user32.MapVirtualKeyW(ord(action.upper()), 0)
+        scan = user32.MapVirtualKeyW(0x11 if action == "ctrl" else ord(action.upper()), 0)
         return Input(1, _Union(key=KeyInput(0, scan, SCANCODE | (0 if down else KEY_UP), 0, 0)))

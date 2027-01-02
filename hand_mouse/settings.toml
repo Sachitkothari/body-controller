@@ -22,6 +22,7 @@ push = 0.9         # how far to push, in palm lengths
 push_back = 0.5    # come back closer than this to release
 
 # Below: what each move does. Use right_click, left_click, or a single letter or number key.
+# "ctrl" levels up: your next ability push is pressed together with Ctrl.
 # They must match your hotkeys in Dota 2. Use "" for nothing.
 
 [clicks]           # left thumb touches the tip of this finger
@@ -36,7 +37,7 @@ down = "r"
 
 [more_abilities]   # touch LEFT thumb to RING fingertip, hold, and push
 left = "d"
-up = ""
+up = "ctrl"
 right = "f"
 down = ""
 

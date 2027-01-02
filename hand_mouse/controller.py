@@ -12,8 +12,11 @@ from engine import OneEuro
 HOLD_STILL = 1.2     # seconds both hands must be still to set their middle positions
 STILL = 0.35         # palm lengths a hand may drift during that time
 GRACE = 0.15         # a hand missing for less than this is a tracking blink
-RESET_AFTER = 2.0    # both hands gone this long: find the middle positions again
-FINGERS = {"l": ("index", "middle", "ring"), "r": ("index", "middle")}
+PAUSE_HOLD = 1.0     # seconds to hold the pause touch
+RESET_HOLD = 5.0     # keep holding this long to find new middle positions
+LEVEL_WAIT = 5.0     # seconds to choose which ability to level up
+TAP, GAP = 0.08, 0.03  # seconds a key is down, and that Ctrl is down before and after it
+FINGERS = {"l": ("index", "middle", "ring"), "r": ("index", "middle", "ring")}
 CLEARLY = 0.08       # palm lengths
 PUSHES = ("left", "up", "right", "down")
 SETS = ("abilities", "more_abilities", "items", "more_items")
@@ -30,9 +33,11 @@ class Hand:
 
 @dataclass
 class State:
-    mode: str = "starting"  # starting, active
+    mode: str = "starting"  # starting, active, paused
     cursor: tuple = None  # 0..1 across and down the screen; None = leave the mouse alone
-    actions: set = field(default_factory=set)  # clicks and keys being held
+    actions: set = field(default_factory=set)  # clicks and keys that are down now
+    pushed: str = ""  # what the left hand is pushed out to, for showing on screen
+    levelling: bool = False  # the next ability push levels it up
     chosen: str = "abilities"  # which of SETS a push would use now
     message: str = ""
     progress: float = 0.0
@@ -97,12 +102,19 @@ class Controller:
         self.thumbs = {side: Thumb(FINGERS[side], cfg["taps"]) for side in "lr"}
         self.sides = Sides()
         self.last_t = None
+        self.pause_since, self.pause_step = None, 0
         self._restart()
 
     def _restart(self):
         self.mode, self.centre, self.samples = "starting", {}, []
         self.filters = None
-        self.pushed = ""  # the action being held by a push
+        self._let_go()
+
+    def _let_go(self):
+        self.pushed = ""  # the action chosen by the current push
+        self.keys = []  # what to send, one step at a time: [keys down, for how long]
+        self.key_since = 0.0
+        self.level_until = 0.0
         self.ready = False  # the left hand must be in the middle before it can push
         for thumb in self.thumbs.values():
             thumb.reset()
@@ -113,24 +125,53 @@ class Controller:
         hands, seen = self.sides.update(now, found), self.sides.seen
         if self.mode == "starting":
             return self._start(now, hands)
-        if now - max(seen.values()) > RESET_AFTER:
-            self._restart()
-            return self._start(now, hands)
         for side, thumb in self.thumbs.items():
             if side in hands:
                 thumb.update(hands[side].pinch)
             elif now - seen[side] > GRACE:
                 thumb.reset()
+        progress = self._pause(now)
+        if self.mode == "starting":
+            return self._start(now, hands)
+        if self.mode == "paused":
+            return State("paused", message="Paused. Hold right thumb + ring finger", progress=progress)
         chosen = self._chosen()
         if "l" in hands:
-            self._push(hands["l"], chosen)
+            self._push(now, hands["l"], chosen)
         elif now - seen["l"] > GRACE:
             self.pushed, self.ready = "", False
-        actions = {self.cfg["clicks"].get(self.thumbs["l"].held, ""), self.pushed} - {""}
+        actions = {self.cfg["clicks"].get(self.thumbs["l"].held, "")} - {""} | self._keys_down(now)
         cursor = self._aim(hands["r"], dt) if "r" in hands else None
         missing = [n for s, n in (("r", "right"), ("l", "left")) if now - seen[s] > 0.5]
-        return State("active", cursor, actions, chosen,
-                     f"Can't see your {' or '.join(missing)} hand" if missing else "")
+        levelling = now < self.level_until
+        message = (f"Can't see your {' or '.join(missing)} hand" if missing else
+                   "Level up: push to an ability" if levelling else "")
+        return State("active", cursor, actions, self.pushed, levelling, chosen, message, progress)
+
+    def _pause(self, now):
+        """Right thumb held on the ring fingertip pauses or continues. Returns how far along that is."""
+        if self.thumbs["r"].held != "ring":
+            self.pause_since, self.pause_step = None, 0
+            return 0.0
+        if self.pause_since is None:
+            self.pause_since = now
+        held = now - self.pause_since
+        if self.pause_step == 0 and held >= PAUSE_HOLD:
+            self.pause_step = 1
+            self.mode = "active" if self.mode == "paused" else "paused"
+            self._let_go()
+            self.ready = False
+        elif self.pause_step == 1 and held >= RESET_HOLD:
+            self.pause_step = 2
+            self._restart()
+        return min(1.0, held / (RESET_HOLD if self.pause_step else PAUSE_HOLD))
+
+    def _keys_down(self, now):
+        """Each step lasts for at least one picture, so a game can't miss it."""
+        if self.keys and now - self.key_since >= self.keys[0][1]:
+            self.keys.pop(0)
+            self.key_since = now
+        return set(self.keys[0][0]) if self.keys else set()
 
     def _chosen(self):
         if self.thumbs["l"].held == "ring":
@@ -185,7 +226,7 @@ class Controller:
             self.filters = [OneEuro(self.cur["smooth"], self.cur["follow"]) for _ in range(2)]
         return self.filters[0](x, dt), self.filters[1](y, dt)
 
-    def _push(self, hand, chosen):
+    def _push(self, now, hand, chosen):
         cx, cy, size = self.centre["l"]
         dx, dy = (hand.x - cx) / size, (hand.y - cy) / size
         distance = max(abs(dx), abs(dy))
@@ -194,4 +235,13 @@ class Controller:
         elif self.ready and distance > self.pushes["push"]:
             self.ready = False  # one press per push, even if the thumb moves afterwards
             way = ("right" if dx > 0 else "left") if abs(dx) > abs(dy) else ("down" if dy > 0 else "up")
-            self.pushed = self.cfg[chosen][way]
+            self.pushed = key = self.cfg[chosen][way]
+            if key == "ctrl":  # goes with the next ability instead of being pressed alone
+                self.level_until = now + LEVEL_WAIT
+            elif key:
+                # A quick tap, not a hold, so clicks work normally while the hand is still out.
+                self.keys = [({key}, TAP)]
+                if now < self.level_until and chosen in ("abilities", "more_abilities"):
+                    self.keys = [({"ctrl"}, GAP), ({"ctrl", key}, TAP), ({"ctrl"}, GAP)]
+                    self.level_until = 0.0
+                self.key_since = now

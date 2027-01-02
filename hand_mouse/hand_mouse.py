@@ -39,7 +39,7 @@ def load_settings():
             for name in names:
                 if cfg[section][name] != "" and not valid(cfg[section][name]):
                     raise RuntimeError(f"settings.toml: '{name}' in [{section}] must be right_click, "
-                                       "left_click, a single letter or number, or \"\".")
+                                       "left_click, ctrl, a single letter or number, or \"\".")
         for section, keys in (("camera", ("index", "width", "height", "fps")),
                               ("cursor", ("reach", "smooth", "follow")),
                               ("taps", ("touch", "let_go")), ("pushes", ("push", "push_back"))):
@@ -150,8 +150,10 @@ def draw_camera(mirrored, hands, controller, state, note, size):
             d = controller.pushes["push"] * palm
             cv2.rectangle(view, px(cx - d, cy - d), px(cx + d, cy + d), (255, 200, 0), 1)
             for way, (dx, dy) in zip(PUSHES, ((-d, 0), (0, -d), (d, 0), (0, d))):  # what a push does now
-                centred(view, controller.cfg[state.chosen][way].upper()[:1], px(cx + dx, cy + dy), 0.6 * s,
-                        max(1, round(1.5 * s)))
+                key = controller.cfg[state.chosen][way]
+                lit = state.levelling or (key and key == state.pushed)
+                centred(view, "LVL" if key == "ctrl" else key.upper(), px(cx + dx, cy + dy), 0.6 * s,
+                        max(1, round(1.5 * s)), (0, 255, 255) if lit else (255, 255, 255))
     for hand in hands:
         cv2.circle(view, px(hand.x, hand.y), int(6 * s), (0, 255, 0), -1)
     if state.progress:
@@ -162,7 +164,7 @@ def draw_camera(mirrored, hands, controller, state, note, size):
             cv2.putText(view, f"{side.upper()}  " + "  ".join(f"{pinch[f]:.2f}" for f in FINGERS[side]),
                         (int(x * s), h - int(8 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s,
                         (0, 255, 255) if held else (255, 255, 255), max(1, round(s)), cv2.LINE_AA)
-    text = state.message or " + ".join(sorted(a.replace("_", " ").upper() for a in state.actions)) or note
+    text = state.message or " + ".join(sorted(a.replace("_", " ").upper() for a in state.actions | ({state.pushed} - {""}))) or note
     cv2.rectangle(view, (0, 0), (w, int(26 * s)), (0, 0, 0), -1)
     cv2.putText(view, text, (int(8 * s), int(18 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * s, (255, 255, 255),
                 max(1, round(s)), cv2.LINE_AA)
@@ -186,7 +188,8 @@ def stop_keys():
 
 def practice_for(cfg):
     clicks = [a for a in cfg["clicks"].values() if a]
-    keys = {cfg[s][way]: f"{HOW[s]}push {way.upper()}" for s in SETS for way in PUSHES if cfg[s][way]}
+    keys = {cfg[s][way]: f"{HOW[s]}push {way.upper()}" for s in SETS for way in PUSHES
+            if cfg[s][way] not in ("", "ctrl")}
     return Practice(clicks, keys)
 
 
@@ -239,7 +242,7 @@ def run(cfg, practising):
                 view = draw_camera(mirrored, hands, controller, state, note, size)
                 if game:
                     if state.mode == "active":
-                        game.update(now, state.cursor, state.actions)
+                        game.update(now, state.cursor, state.actions - {"ctrl"})
                     view = game.draw(state.cursor, state.actions, view, state.message)
                 cv2.imshow(WINDOW, view)
             if cv2.waitKey(1) == 27 or stop_keys() or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:

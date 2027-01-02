@@ -30,7 +30,7 @@ class Sim:
         self.l, self.r = L, R
         self.thumb = {"l": RELAXED, "r": RELAXED}
         self.seen = "lr"
-        self.presses, self.held = [], set()
+        self.presses, self.held, self.down_at_once = [], set(), 0
 
     def step(self, seconds=None):
         for _ in range(max(1, round((seconds or self.dt) / self.dt))):
@@ -42,6 +42,7 @@ class Sim:
             self.s = self.c.update(self.now, found)
             self.presses += sorted(self.s.actions - self.held)
             self.held = set(self.s.actions)
+            self.down_at_once = max(self.down_at_once, len(self.held))
         return self.s
 
     def start(self):
@@ -131,7 +132,8 @@ class Tests(unittest.TestCase):
                 s.push(*way)
             s.move_thumb(side, None)
             s.step(.2)
-        self.assertEqual("".join(s.presses), "qwer" + "df" + "zxcv" + "bn0t")
+        self.assertEqual("".join(s.presses), "qwer" + "d" + "ctrlf" + "zxcv" + "bn0t")  # up with ring = level up
+        self.assertEqual(s.down_at_once, 2)  # only Ctrl + F
 
     def test_can_cast_while_holding_right_click(self):
         s = Sim().start()
@@ -140,15 +142,92 @@ class Tests(unittest.TestCase):
         s.push(-1.1, 0)
         self.assertEqual(s.presses, ["right_click", "q"])
 
-    def test_letting_go_early_does_not_change_the_button(self):
+    def test_push_is_a_quick_tap_and_clicks_work_while_pushed(self):
+        for fps in (10, 30, 60):
+            for way in WAYS:
+                s = Sim(fps).start()
+                s.l = (L[0] + way[0] * SIZE, L[1] + way[1] * SIZE)
+                s.step(.5)
+                self.assertEqual((len(s.presses), s.s.actions), (1, set()))
+                for finger in ("index", "middle"):
+                    s.move_thumb("l", finger)
+                    s.step(.2)
+                    s.move_thumb("l", None)
+                    s.step(.2)
+                self.assertEqual(s.presses[1:], ["right_click", "left_click"])
+
+    def level(self, fps, way, finger=None):
+        s = Sim(fps).start()
+        s.move_thumb("l", "ring")
+        s.step(.2)
+        s.push(0, -1.1)
+        self.assertEqual((s.presses, s.s.levelling), ([], True))
+        if not finger:
+            s.move_thumb("l", None)
+        s.step(.2)
+        s.l = (L[0] + way[0] * SIZE, L[1] + way[1] * SIZE)
+        seen = []
+        for _ in range(fps):
+            s.step()
+            if not seen or seen[-1] != s.s.actions:
+                seen.append(s.s.actions)
+        self.assertFalse(s.s.levelling)
+        return [a for a in seen if a]
+
+    def test_level_up_presses_ctrl_around_the_ability(self):
+        for fps in (10, 30, 60):
+            for way, key in zip(WAYS, "qwer"):
+                self.assertEqual(self.level(fps, way), [{"ctrl"}, {"ctrl", key}, {"ctrl"}])
+            self.assertEqual(self.level(fps, WAYS[0], "ring"), [{"ctrl"}, {"ctrl", "d"}, {"ctrl"}])
+
+    def test_level_up_expires(self):
         s = Sim().start()
-        s.move_thumb("r", "index")
+        s.move_thumb("l", "ring")
         s.step(.2)
-        s.l = (L[0] - 1.1 * SIZE, L[1])
-        s.step(.2)
+        s.push(0, -1.1)
+        s.move_thumb("l", None)
+        s.step(5)
+        s.push(*WAYS[0])
+        self.assertEqual(s.presses, ["q"])
+
+    def pause_touch(self, s, seconds=1.2):
+        s.move_thumb("r", "ring")
+        s.step(seconds)
         s.move_thumb("r", None)
+        s.step(.2)
+
+    def test_pause_and_continue_without_finding_the_middle_again(self):
+        s = Sim().start()
         s.step(.3)
-        self.assertEqual((s.presses, s.s.actions), (["z"], {"z"}))
+        middle = dict(s.c.centre)
+        self.pause_touch(s)
+        self.assertEqual(s.s.mode, "paused")
+        s.move_thumb("l", "index")
+        s.push(*WAYS[0])
+        s.move_thumb("l", None)
+        self.assertEqual((s.presses, s.s.cursor), ([], None))
+        s.seen = ""
+        s.step(60)  # hands can rest for as long as you like
+        s.seen = "lr"
+        s.step(.2)
+        self.assertEqual(s.s.mode, "paused")
+        self.pause_touch(s)
+        self.assertEqual((s.s.mode, s.c.centre), ("active", middle))
+        s.push(*WAYS[0])
+        self.assertEqual(s.presses, ["q"])
+
+    def test_short_ring_touch_does_not_pause(self):
+        s = Sim().start()
+        self.pause_touch(s, .5)
+        self.assertEqual(s.s.mode, "active")
+
+    def test_holding_pause_longer_finds_new_middle(self):
+        s = Sim().start()
+        s.r = (R[0] - .1, R[1])
+        self.pause_touch(s, 6.8)
+        s.step(.3)
+        self.assertEqual(s.s.mode, "active")
+        self.assertAlmostEqual(s.s.cursor[0], .5, 2)
 
     def test_pinches_ignore_direction_distance_and_picture_shape(self):
         rng = np.random.default_rng(1)
@@ -195,14 +274,16 @@ class Tests(unittest.TestCase):
         s.seen = "l"
         self.assertIsNone(s.step(.2).cursor)
 
-    def test_both_hands_down_finds_new_middle(self):
+    def test_lowering_both_hands_keeps_the_middle(self):
         s = Sim().start()
+        s.step(.3)
+        middle = dict(s.c.centre)
         s.seen = ""
-        s.step(2.2)
-        self.assertEqual(s.s.mode, "starting")
-        s.seen, s.r = "lr", (R[0] - .1, R[1])
-        s.start().step(.3)
-        self.assertAlmostEqual(s.s.cursor[0], .5, 2)
+        s.step(20)
+        self.assertEqual((s.s.cursor, s.s.actions), (None, set()))
+        s.seen = "lr"
+        s.step(.3)
+        self.assertEqual((s.s.mode, s.c.centre), ("active", middle))
 
     def test_start_warns_when_there_is_no_room(self):
         for where, word in (((1.7, .55), "middle"), ((1.25, .9), "Raise"), ((1.25, .1), "Lower")):
@@ -225,9 +306,12 @@ class Tests(unittest.TestCase):
             o.send(None, {"right_click"})
             o.send(None, {"q"})
             o.release()
+            o.send(None, {"ctrl"})
+            ctrl = winput.Output._event("ctrl", True).u.key.scan
         finally:
             winput.user32.SendInput = real
-        self.assertEqual(sent, [[(0, 0x8001), (0, 8)], [(0, 0x10), (1, 8)], [(1, 10)]])
+        self.assertEqual(sent, [[(0, 0x8001), (0, 8)], [(0, 0x10), (1, 8)], [(1, 10)], [(1, 8)]])
+        self.assertEqual(ctrl, 0x1D)
         self.assertEqual(winput.ctypes.sizeof(winput.Input), 40)
 
     def test_practice_round(self):
